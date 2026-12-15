@@ -287,9 +287,10 @@ export class ReportComponent implements OnInit {
     if (!description) return '';
     // First, render the full markdown
     const rendered = new MarkdownText(String(description)).render();
-    // Then, apply the word cap on the rendered HTML
-    const container = document.createElement('div');
-    container.innerHTML = rendered;
+    // Then, apply the word cap on the rendered HTML.
+    // DOMParser builds an inert document: unlike `element.innerHTML`, it does not load
+    // images or run event handlers (e.g. `<img onerror>`) from a model of untrusted origin.
+    const container: HTMLElement = new DOMParser().parseFromString(rendered, 'text/html').body;
     const textContent = (container.textContent || '').trim();
     const words = textContent.split(/\s+/).filter(w => w.length > 0);
 

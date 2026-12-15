@@ -32,6 +32,19 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCardModule } from '@angular/material/card';
 import { TopHeaderComponent } from '../../component/top-header/top-header.component';
+import { MatDialog } from '@angular/material/dialog';
+import { ModelSourceService } from 'src/app/service/model-source/model-source.service';
+import {
+  StateBackup,
+  StateBackupService,
+} from 'src/app/service/state-backup/state-backup.service';
+import {
+  CONFIRM_DELETE,
+  ConfirmTypedDialogComponent,
+  ConfirmTypedDialogData,
+} from 'src/app/component/confirm-typed-dialog/confirm-typed-dialog.component';
+import { dialogSizeConfig } from 'src/app/util/dialog-sizes';
+import { pickTextFile } from 'src/app/util/upload';
 
 interface RemoteReleaseInfo {
   tagName: string;
@@ -82,6 +95,13 @@ export class SettingsComponent implements OnInit {
   private formBuilder = inject(FormBuilder);
   modal = inject(ModalMessageComponent);
   private githubService = inject(GithubService);
+  private modelSource = inject(ModelSourceService);
+  private backup = inject(StateBackupService);
+  private dialog = inject(MatDialog);
+
+  modelUrlInput = signal<string>(this.modelSource.getModelUrl());
+  modelUrlError = signal<string | null>(null);
+  modelUrlDefault = signal<string>(this.modelSource.getDefaultModelUrl());
 
   meta = signal<MetaStore | null>(null);
   progressStore!: ProgressStore;
@@ -211,6 +231,9 @@ export class SettingsComponent implements OnInit {
   }
 
   setYamlData(dataStore: DataStore): void {
+    // The deployment default (meta.yaml `modelUrl`) is known only after loading
+    this.modelUrlInput.set(this.modelSource.getModelUrl());
+    this.modelUrlDefault.set(this.modelSource.getDefaultModelUrl());
     this.dataStoreMaxLevel.set(dataStore.getMaxLevel());
     this.selectedMaxLevel.set(this.settings.getMaxLevel() || this.dataStoreMaxLevel());
     this.updateMaxLevelCaption();
@@ -409,5 +432,100 @@ export class SettingsComponent implements OnInit {
 
   dateFormat(date: Date | null | undefined): string {
     return dateStr(date, this.settings?.getDateFormat());
+  }
+
+  // === Model source ===
+  onModelUrlInput(event: Event): void {
+    this.modelUrlInput.set((event.target as HTMLInputElement).value);
+    this.modelUrlError.set(null);
+  }
+
+  saveModelUrl(): void {
+    try {
+      this.modelSource.setModelUrl(this.modelUrlInput());
+    } catch (err: any) {
+      this.modelUrlError.set(err?.message || String(err));
+      return;
+    }
+    this.reloadPage();
+  }
+
+  resetModelUrl(): void {
+    this.modelSource.setModelUrl(null);
+    this.reloadPage();
+  }
+
+  useBundledModel(): void {
+    this.modelSource.setModelUrl(this.modelSource.getBundledModelPath());
+    this.reloadPage();
+  }
+
+  // === Local data ===
+  exportBackup(): void {
+    this.backup.exportBundle();
+  }
+
+  async importBackup(): Promise<void> {
+    let text: string | null;
+    try {
+      text = await pickTextFile();
+    } catch (err: any) {
+      this.modal.openDialog(new DialogInfo(String(err?.message || err), 'Import failed'));
+      return;
+    }
+    if (text == null) return;
+
+    let bundle: StateBackup;
+    try {
+      bundle = this.backup.parseBundle(text);
+    } catch (err: any) {
+      this.modal.openDialog(new DialogInfo(err.message, 'Import failed'));
+      return;
+    }
+
+    const info = new DialogInfo(
+      `Replace all local data with the backup exported on ${bundle.exportedAt}?\n\n` +
+        'Data currently stored in this browser and not in the backup will be lost.',
+      'Import backup'
+    );
+    info.buttons = ['Cancel', 'Import'];
+    this.modal
+      .openDialog(info)
+      .afterClosed()
+      .subscribe((button: string) => {
+        if (button === 'Import') {
+          this.backup.restoreBundle(bundle);
+          this.reloadPage();
+        }
+      });
+  }
+
+  deleteAllLocalData(): void {
+    const data: ConfirmTypedDialogData = {
+      title: 'Delete all local data',
+      items: [
+        'Team progress',
+        'Team evidence',
+        'Teams and team groups',
+        'Progress definitions',
+        'Settings, including the model source',
+      ],
+      confirmWord: 'DELETE',
+      onBackup: () => this.backup.exportBundle(),
+    };
+    this.dialog
+      .open(ConfirmTypedDialogComponent, { ...dialogSizeConfig('md'), data })
+      .afterClosed()
+      .subscribe((result: string | undefined) => {
+        if (result === CONFIRM_DELETE) {
+          this.backup.clearAll();
+          this.reloadPage();
+        }
+      });
+  }
+
+  /** Reload, so that all load routines start from the new local state */
+  reloadPage(): void {
+    location.reload();
   }
 }

@@ -1,5 +1,6 @@
 import { YamlService } from '../service/yaml-loader/yaml-loader.service';
 import { isEmptyObj, perfNow } from '../util/util';
+import { STORAGE_KEYS } from './storage-keys';
 import {
   Uuid,
   TeamName,
@@ -17,7 +18,7 @@ export interface TeamActivityProgress {
   activityUuid: Uuid;
   progress: TeamProgress;
 }
-const LOCALSTORAGE_KEY: string = 'progress';
+const LOCALSTORAGE_KEY: string = STORAGE_KEYS.progress;
 
 export class ProgressStore {
   private yamlService: YamlService = new YamlService();

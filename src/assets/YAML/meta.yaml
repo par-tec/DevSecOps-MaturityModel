@@ -30,6 +30,14 @@ activityFiles:
     - default/model.yaml
     # - custom/custom-activities.yaml  # For customizing your own activities
 
+# Where the browser fetches `default/model.yaml` from at startup.
+# When unset, the latest model published on GitHub is used:
+#   https://raw.githubusercontent.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/main/generated/model.yaml
+# If the URL is unreachable, the bundled `default/model.yaml` is used.
+# Set it to `default/model.yaml` to always use the bundled (or mounted) file.
+# Users can override it per browser in Settings.
+# modelUrl: default/model.yaml
+
 
 #
 # Various strings and messages

@@ -1,0 +1,37 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+<div mat-dialog-content class="dialog">
+  <p>The following data stored in this browser will be removed:</p>
+  <ul>
+    @for (item of data.items; track item) {
+      <li>{{ item }}</li>
+    }
+  </ul>
+  <p>This cannot be undone.</p>
+  <mat-form-field class="confirm-input" appearance="outline">
+    <mat-label>Type {{ data.confirmWord }} to confirm</mat-label>
+    <input
+      matInput
+      autocomplete="off"
+      data-testid="confirm-input"
+      [value]="typed()"
+      (input)="onInput($event)"
+      (keydown.enter)="confirm()" />
+  </mat-form-field>
+</div>
+<div mat-dialog-actions class="dialog-buttons">
+  @if (data.onBackup) {
+    <button mat-button data-testid="backup-button" (click)="backup()">
+      Download backup first
+    </button>
+  }
+  <button mat-button data-testid="cancel-button" (click)="cancel()">Cancel</button>
+  <button
+    mat-raised-button
+    color="warn"
+    class="resetButtonClass"
+    data-testid="confirm-button"
+    [disabled]="!isConfirmed()"
+    (click)="confirm()">
+    Delete
+  </button>
+</div>

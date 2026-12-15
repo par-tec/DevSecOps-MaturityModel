@@ -2,6 +2,7 @@ import { YamlService } from '../service/yaml-loader/yaml-loader.service';
 import { ActivityFileMeta } from './activity-store';
 import { ProgressDefinitions, TeamNames, TeamGroups } from './types';
 import { perfNow } from 'src/app/util/util';
+import { STORAGE_KEYS } from './storage-keys';
 
 export interface MetaStrings {
   allTeamsGroupName: string;
@@ -16,9 +17,9 @@ const fallbackMetaStrings: MetaStrings = {
   knowledgeLabels: ['Low', 'Medium', 'High'],
 };
 
-const STORAGE_TEAMS_KEY: string = 'meta.teams';
-const STORAGE_GROUPS_KEY: string = 'meta.teamGroups';
-const STORAGE_PROGRESS_DEFINITIONS_KEY: string = 'meta.progressDefinitions';
+const STORAGE_TEAMS_KEY: string = STORAGE_KEYS.metaTeams;
+const STORAGE_GROUPS_KEY: string = STORAGE_KEYS.metaTeamGroups;
+const STORAGE_PROGRESS_DEFINITIONS_KEY: string = STORAGE_KEYS.metaProgressDefinitions;
 
 export class MetaStore {
   private yamlService: YamlService = new YamlService();
@@ -36,6 +37,8 @@ export class MetaStore {
   activityFiles: string[] = [];
   teamProgressFile: string = '';
   teamEvidenceFile: string = '';
+  /** Deployment default for the model URL, see ModelSourceService */
+  modelUrl: string | null = null;
   allowChangeTeamNameInBrowser: boolean = true;
 
   dimensionIcons: Record<string, string> = {
@@ -69,6 +72,7 @@ export class MetaStore {
       this.activityFiles = metaData.activityFiles || this.activityFiles || [];
       this.teamProgressFile = metaData.teamProgressFile || this.teamProgressFile || '';
       this.teamEvidenceFile = metaData.teamEvidenceFile || this.teamEvidenceFile || '';
+      this.modelUrl = metaData.modelUrl || this.modelUrl || null;
       if (metaData.allowChangeTeamNameInBrowser !== undefined)
         this.allowChangeTeamNameInBrowser = metaData.allowChangeTeamNameInBrowser;
     }

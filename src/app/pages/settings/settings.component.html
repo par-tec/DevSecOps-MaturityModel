@@ -285,4 +285,61 @@
       }
     </div>
   </mat-card>
+
+  <mat-card appearance="outlined" class="settings-about-section model-source-section">
+    <h2>Model source</h2>
+    <div class="card-content">
+      <p>
+        The DSOMM model is fetched from this URL when the application starts. If it cannot be
+        loaded, the copy bundled with the application is used. Only https:// URLs or paths on this
+        site are accepted.
+      </p>
+      <mat-form-field appearance="outline" class="model-url-field">
+        <mat-label>Model URL</mat-label>
+        <input
+          matInput
+          type="url"
+          data-testid="model-url-input"
+          [value]="modelUrlInput()"
+          (input)="onModelUrlInput($event)" />
+        @if (modelUrlError()) {
+          <mat-hint class="error">{{ modelUrlError() }}</mat-hint>
+        } @else {
+          <mat-hint>Default: {{ modelUrlDefault() }}</mat-hint>
+        }
+      </mat-form-field>
+      <div class="hflex button-row">
+        <button mat-raised-button class="normal-button" (click)="saveModelUrl()">
+          Save and reload
+        </button>
+        <button mat-button (click)="resetModelUrl()">Reset to default</button>
+        <button mat-button (click)="useBundledModel()">Use bundled model</button>
+      </div>
+    </div>
+  </mat-card>
+
+  <mat-card appearance="outlined" class="settings-about-section local-data-section">
+    <h2>Local data</h2>
+    <div class="card-content">
+      <p>
+        Team progress, evidence, teams, progress definitions and settings are stored only in this
+        browser. Export a backup to keep them or to move them to another browser.
+      </p>
+      <div class="hflex button-row">
+        <button mat-raised-button class="downloadButtonClass" (click)="exportBackup()">
+          Export backup
+        </button>
+        <button mat-raised-button class="normal-button" (click)="importBackup()">
+          Import backup
+        </button>
+        <button
+          mat-raised-button
+          class="resetButtonClass"
+          data-testid="delete-all-button"
+          (click)="deleteAllLocalData()">
+          Delete all local data
+        </button>
+      </div>
+    </div>
+  </mat-card>
 </div>

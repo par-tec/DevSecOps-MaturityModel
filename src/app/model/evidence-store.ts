@@ -1,5 +1,6 @@
 import { YamlService } from '../service/yaml-loader/yaml-loader.service';
 import { ActivityId, EvidenceId } from './types';
+import { STORAGE_KEYS } from './storage-keys';
 
 export interface EvidenceAttachment {
   type: string; // e.g. 'document', 'image', 'link'
@@ -18,7 +19,7 @@ export interface EvidenceEntry {
 
 export type EvidenceData = Record<ActivityId, EvidenceEntry[]>;
 
-const LOCALSTORAGE_KEY: string = 'evidence';
+const LOCALSTORAGE_KEY: string = STORAGE_KEYS.evidence;
 
 export class EvidenceStore {
   private yamlService: YamlService = new YamlService();

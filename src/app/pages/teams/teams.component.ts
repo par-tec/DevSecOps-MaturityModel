@@ -28,6 +28,8 @@ import { TeamGroups, TeamName, TeamNames, TeamProgress, Uuid } from 'src/app/mod
 import { LoaderService } from 'src/app/service/loader/data-loader.service';
 import { SettingsService } from 'src/app/service/settings/settings.service';
 import { downloadYamlFile } from 'src/app/util/download';
+import { pickTextFile } from 'src/app/util/upload';
+import { YamlService } from 'src/app/service/yaml-loader/yaml-loader.service';
 import { isEmptyObj, perfNow, dateStr, uniqueCount } from 'src/app/util/util';
 import { MatIconModule } from '@angular/material/icon';
 import { KpiComponent } from '../../component/kpi/kpi.component';
@@ -55,6 +57,7 @@ export class TeamsComponent implements OnInit, AfterViewInit {
   private loader = inject(LoaderService);
   settings = inject(SettingsService);
   modal = inject(ModalMessageComponent);
+  private yamlService = inject(YamlService);
 
   dateStr = dateStr;
   dataStore = signal<DataStore>(new DataStore());
@@ -210,6 +213,42 @@ export class TeamsComponent implements OnInit, AfterViewInit {
     downloadYamlFile(yamlStr, 'teams.yaml');
   }
 
+  async onImportTeamGroups() {
+    const meta = this.dataStore()?.meta;
+    if (!meta) return;
+
+    let parsed: any;
+    try {
+      const text: string | null = await pickTextFile();
+      if (text == null) return;
+      parsed = this.yamlService.parse(text);
+    } catch (err: any) {
+      this.displayMessage(new DialogInfo(String(err?.message || err), 'Import Error'));
+      return;
+    }
+
+    const teams: unknown = parsed?.teams;
+    if (!Array.isArray(teams) || !teams.every(team => typeof team === 'string')) {
+      this.displayMessage(
+        new DialogInfo('The file needs a `teams:` list of team names.', 'Import Error')
+      );
+      return;
+    }
+    const teamGroups: TeamGroups = {};
+    const groups: unknown = parsed?.teamGroups;
+    if (groups && typeof groups === 'object') {
+      for (const [group, members] of Object.entries(groups as Record<string, unknown>)) {
+        if (Array.isArray(members)) {
+          teamGroups[group] = members.filter(member => teams.includes(member));
+        }
+      }
+    }
+
+    console.log(`${perfNow()}: Importing teams and groups`);
+    meta.updateTeamsAndGroups(teams as TeamNames, teamGroups);
+    location.reload(); // Make sure all load routines are initialized
+  }
+
   async onResetTeamGroups() {
     let buttonClicked: string = await this.displayDeleteBrowserTeamsDialog();
 
@@ -224,7 +263,7 @@ export class TeamsComponent implements OnInit, AfterViewInit {
       let title: string = 'Delete local browser data';
       let message: string =
         'Do you want to reset all team and group names?' +
-        '\n\nThis will revert the names to the names stored in the yaml file on the server.';
+        '\n\nThis will revert the names to the names in the YAML files bundled with the application.';
       let buttons: string[] = ['Cancel', 'Delete'];
       this.modal
         .openDialog({ title, message, buttons, template: '' })

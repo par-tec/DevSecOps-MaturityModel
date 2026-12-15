@@ -1,11 +1,12 @@
 import { Injectable, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
+import { STORAGE_KEYS } from 'src/app/model/storage-keys';
 
 export type AppTheme = 'light' | 'dark';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  private readonly STORAGE_KEY = 'theme';
+  private readonly STORAGE_KEY = STORAGE_KEYS.theme;
   private readonly defaultTheme: AppTheme = 'light';
 
   readonly theme = signal<AppTheme>(this.defaultTheme);

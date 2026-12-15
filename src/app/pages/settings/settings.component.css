@@ -251,3 +251,17 @@ mat-icon.mandatory-icon {
 .progress-definitions-section, .settings-about-section {
   padding: 10px 0 0 20px;
 }
+
+.model-url-field {
+  width: 100%;
+  max-width: 60em;
+}
+
+.model-source-section .error {
+  color: #c62828;
+}
+
+.button-row {
+  flex-wrap: wrap;
+  margin-bottom: 1em;
+}

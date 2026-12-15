@@ -1,11 +1,12 @@
 import { Injectable } from '@angular/core';
+import { STORAGE_KEYS } from 'src/app/model/storage-keys';
 
 @Injectable({
   providedIn: 'root',
 })
 export class SettingsService {
-  private readonly KEY_DATEFORMAT = 'settings.dateformat';
-  private readonly KEY_MAX_LEVEL = 'settings.maxlevel';
+  private readonly KEY_DATEFORMAT = STORAGE_KEYS.settingsDateFormat;
+  private readonly KEY_MAX_LEVEL = STORAGE_KEYS.settingsMaxLevel;
 
   private dateformat: string | null = null;
   private maxLevel: number | null = null;
