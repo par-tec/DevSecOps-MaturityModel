@@ -33,6 +33,7 @@ DSOMM is a single page application that runs entirely in the browser. It needs o
   * _Settings → Local data_: export a backup file, import it into another browser, or delete all local data (requires typing `DELETE`).
   * _Circular heatmap_: download or upload `team-progress.yaml` and `team-evidence.yaml`. Uploaded files are merged with the local state.
   * _Teams_: download or upload the team setup (`teams.yaml`).
+  * _Data_: edit or paste teams, progress and evidence as YAML, in the same format as the files above. _Apply_ replaces the data of the tab; entries in the deployment's YAML files are loaded again at startup.
 
 # Changes
 Changes to the application are displayed at the release page of [DevSecOps-MaturityModel](https://github.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/releases).

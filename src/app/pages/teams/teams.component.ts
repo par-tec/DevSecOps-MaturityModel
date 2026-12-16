@@ -29,6 +29,8 @@ import { LoaderService } from 'src/app/service/loader/data-loader.service';
 import { SettingsService } from 'src/app/service/settings/settings.service';
 import { downloadYamlFile } from 'src/app/util/download';
 import { pickTextFile } from 'src/app/util/upload';
+import { validateTeams } from 'src/app/model/data-validators';
+import { RouterLink } from '@angular/router';
 import { YamlService } from 'src/app/service/yaml-loader/yaml-loader.service';
 import { isEmptyObj, perfNow, dateStr, uniqueCount } from 'src/app/util/util';
 import { MatIconModule } from '@angular/material/icon';
@@ -51,6 +53,7 @@ import { TopHeaderComponent } from '../../component/top-header/top-header.compon
     MatTableModule,
     MatSortModule,
     MatIconModule,
+    RouterLink,
   ],
 })
 export class TeamsComponent implements OnInit, AfterViewInit {
@@ -227,25 +230,15 @@ export class TeamsComponent implements OnInit, AfterViewInit {
       return;
     }
 
-    const teams: unknown = parsed?.teams;
-    if (!Array.isArray(teams) || !teams.every(team => typeof team === 'string')) {
-      this.displayMessage(
-        new DialogInfo('The file needs a `teams:` list of team names.', 'Import Error')
-      );
+    const result = validateTeams(parsed);
+    if (result.value === null) {
+      this.displayMessage(new DialogInfo('- ' + result.errors.join('\n- '), 'Import Error'));
       return;
     }
-    const teamGroups: TeamGroups = {};
-    const groups: unknown = parsed?.teamGroups;
-    if (groups && typeof groups === 'object') {
-      for (const [group, members] of Object.entries(groups as Record<string, unknown>)) {
-        if (Array.isArray(members)) {
-          teamGroups[group] = members.filter(member => teams.includes(member));
-        }
-      }
-    }
+    result.warnings.forEach(warning => console.warn(`${perfNow()}: Import: ${warning}`));
 
     console.log(`${perfNow()}: Importing teams and groups`);
-    meta.updateTeamsAndGroups(teams as TeamNames, teamGroups);
+    meta.updateTeamsAndGroups(result.value.teams, result.value.teamGroups);
     location.reload(); // Make sure all load routines are initialized
   }
 

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { LoaderService } from 'src/app/service/loader/data-loader.service';
 import * as d3 from 'd3';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Location, KeyValuePipe } from '@angular/common';
 import {
   MatChipListboxChange,
@@ -38,6 +38,11 @@ import { Sector } from 'src/app/model/sector';
 import { perfNow } from 'src/app/util/util';
 import { downloadYamlFile } from 'src/app/util/download';
 import { pickTextFile } from 'src/app/util/upload';
+import {
+  ValidationResult,
+  validateEvidence,
+  validateProgress,
+} from 'src/app/model/data-validators';
 import { YamlService } from 'src/app/service/yaml-loader/yaml-loader.service';
 import { ThemeService } from '../../service/theme.service';
 import { TitleService } from '../../service/title.service';
@@ -77,6 +82,7 @@ import { ActivityDescriptionComponent } from '../../component/activity-descripti
     MatTooltipModule,
     ProgressSliderComponent,
     KeyValuePipe,
+    RouterLink,
   ],
 })
 export class CircularHeatmapComponent {
@@ -818,31 +824,30 @@ export class CircularHeatmapComponent {
   }
 
   /**
-   * Read a YAML file picked by the user and return the value of `topKey`.
-   * Shows an error and returns null if the file is invalid or lacks `topKey`.
+   * Read a YAML file picked by the user and validate it.
+   * Shows errors and returns null if the file is invalid.
    */
-  async pickYamlSection(topKey: string): Promise<any | null> {
-    let text: string | null;
+  async pickValidatedYaml<T>(validate: (parsed: any) => ValidationResult<T>): Promise<T | null> {
     let parsed: any;
     try {
-      text = await pickTextFile();
+      const text: string | null = await pickTextFile();
       if (text == null) return null;
       parsed = this.yamlService.parse(text);
     } catch (err: any) {
       this.displayMessage(new DialogInfo(String(err?.message || err), 'Import Error'));
       return null;
     }
-    if (!parsed || typeof parsed !== 'object' || !parsed[topKey]) {
-      this.displayMessage(
-        new DialogInfo(`The file has no top-level \`${topKey}:\` section.`, 'Import Error')
-      );
+    const result: ValidationResult<T> = validate(parsed);
+    if (result.value === null) {
+      this.displayMessage(new DialogInfo('- ' + result.errors.join('\n- '), 'Import Error'));
       return null;
     }
-    return parsed[topKey];
+    result.warnings.forEach(warning => console.warn(`${perfNow()}: Import: ${warning}`));
+    return result.value;
   }
 
   async importTeamProgress() {
-    const progress = await this.pickYamlSection('progress');
+    const progress = await this.pickValidatedYaml(parsed => validateProgress(parsed));
     const store = this.dataStore()?.progressStore;
     if (!progress || !store) return;
 
@@ -853,7 +858,7 @@ export class CircularHeatmapComponent {
   }
 
   async importTeamEvidences() {
-    const evidence = await this.pickYamlSection('evidence');
+    const evidence = await this.pickValidatedYaml(parsed => validateEvidence(parsed));
     const store = this.dataStore()?.evidenceStore;
     if (!evidence || !store) return;
 

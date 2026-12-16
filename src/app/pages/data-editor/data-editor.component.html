@@ -1,0 +1,70 @@
+<app-top-header section="Data"></app-top-header>
+<div class="data-editor">
+  <p class="note">
+    Edit or paste the data stored in this browser as YAML. The format is the same as the downloaded
+    files. <strong>Apply</strong> replaces the stored data of the tab. Entries in the YAML files of
+    this deployment are loaded again at startup, so deleting them here has no lasting effect.
+  </p>
+  @if (loaded()) {
+    <mat-tab-group animationDuration="0ms">
+      @for (section of sections; track section.key) {
+        <mat-tab [label]="section.label + (isChanged(section) ? ' *' : '')">
+          <div class="tab-content">
+            <mat-form-field appearance="outline" class="yaml-field">
+              <textarea
+                matInput
+                class="yaml-text"
+                spellcheck="false"
+                autocomplete="off"
+                cdkTextareaAutosize
+                cdkAutosizeMinRows="12"
+                cdkAutosizeMaxRows="40"
+                [attr.data-testid]="'yaml-' + section.key"
+                [readonly]="!section.editable()"
+                [value]="section.text()"
+                (input)="onInput(section, $event)"></textarea>
+            </mat-form-field>
+
+            <div class="status" [attr.data-testid]="'status-' + section.key">
+              @if (!section.editable()) {
+                <div class="warning">Changing teams in the browser is disabled by meta.yaml.</div>
+              }
+              @for (error of section.status().errors; track error) {
+                <div class="error">{{ error }}</div>
+              }
+              @for (warning of section.status().warnings; track warning) {
+                <div class="warning">{{ warning }}</div>
+              }
+              @if (
+                isChanged(section) &&
+                section.status().errors.length === 0 &&
+                section.status().warnings.length === 0
+              ) {
+                <div class="ok">Valid</div>
+              }
+            </div>
+
+            <div class="buttons">
+              <button
+                mat-raised-button
+                class="downloadButtonClass"
+                [attr.data-testid]="'apply-' + section.key"
+                [disabled]="!canApply(section)"
+                (click)="apply(section)">
+                Apply
+              </button>
+              <button
+                mat-button
+                [attr.data-testid]="'revert-' + section.key"
+                [disabled]="!isChanged(section)"
+                (click)="revert(section)">
+                Revert
+              </button>
+              <button mat-button (click)="copy(section)">Copy</button>
+            </div>
+          </div>
+        </mat-tab>
+      }
+    </mat-tab-group>
+  }
+</div>

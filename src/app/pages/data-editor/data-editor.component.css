@@ -1,0 +1,46 @@
+.data-editor {
+  padding: 0 1em 1em 1em;
+  max-width: 80em;
+}
+
+.note {
+  font-size: 0.9em;
+}
+
+.tab-content {
+  padding-top: 1em;
+}
+
+.yaml-field {
+  width: 100%;
+}
+
+.yaml-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.4;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.status {
+  min-height: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.status .error {
+  color: #c62828;
+}
+
+.status .warning {
+  color: #d84315;
+}
+
+.status .ok {
+  color: #2e7d32;
+}
+
+.buttons {
+  display: flex;
+  gap: 0.5em;
+}

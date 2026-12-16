@@ -13,6 +13,7 @@
     }
     @if (canEdit()) {
       <button mat-raised-button (click)="onImportTeamGroups()">Upload team setup</button>
+      <a mat-raised-button routerLink="/data">Edit as YAML</a>
     }
     @if (dataStore().meta?.hasLocalStorage) {
       <button mat-raised-button (click)="onResetTeamGroups()">Reset team setup</button>

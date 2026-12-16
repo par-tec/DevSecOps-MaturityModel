@@ -34,10 +34,7 @@ import { MatCardModule } from '@angular/material/card';
 import { TopHeaderComponent } from '../../component/top-header/top-header.component';
 import { MatDialog } from '@angular/material/dialog';
 import { ModelSourceService } from 'src/app/service/model-source/model-source.service';
-import {
-  StateBackup,
-  StateBackupService,
-} from 'src/app/service/state-backup/state-backup.service';
+import { StateBackup, StateBackupService } from 'src/app/service/state-backup/state-backup.service';
 import {
   CONFIRM_DELETE,
   ConfirmTypedDialogComponent,

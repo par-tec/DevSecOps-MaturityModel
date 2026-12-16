@@ -46,6 +46,12 @@ export class ProgressStore {
     return this._progress;
   }
 
+  /** Replace all progress data (e.g. from the YAML editor). Call saveToLocalStorage() to persist. */
+  public replaceProgressData(progress: Progress): void {
+    this._progress = progress || {};
+    this._tempProgress = {};
+  }
+
   public addProgressData(newProgress: Progress): void {
     if (!newProgress) return;
 
