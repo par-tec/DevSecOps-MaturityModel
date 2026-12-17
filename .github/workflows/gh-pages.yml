@@ -1,0 +1,205 @@
+name: GitHub Pages
+
+# Publishes the SPA to the gh-pages branch.
+#   default branch -> https://<owner>.github.io/<repo>/
+#   other branch   -> https://<owner>.github.io/<repo>/<branch>/   ("/" in branch names becomes "-")
+# Open PRs of the branch receive a comment with the preview URL.
+# Deleting a branch removes its preview.
+#
+# One-time setup: Settings -> Pages -> Source: "Deploy from a branch", gh-pages, / (root).
+
+on:
+  push:
+    branches-ignore: [gh-pages]
+  delete:
+  pull_request:
+    types: [opened, reopened]
+  workflow_dispatch:
+
+permissions: {}
+
+# Serialize all writes to gh-pages.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+env:
+  MARKER: '<!-- gh-pages-preview -->'
+  SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push to gh-pages
+      pull-requests: write # comment the preview URL
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compute target directory
+        id: target
+        env:
+          BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            dir=""
+          else
+            dir="$(printf '%s' "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "url=$SITE_URL/${dir:+$dir/}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build
+        env:
+          DIR: ${{ steps.target.outputs.dir }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx ng build --configuration=production --base-href "/$REPO/${DIR:+$DIR/}"
+          {
+            echo "commit: \"$GITHUB_SHA\""
+            echo "commit_date: \"$(git log -1 --format=%cI)\""
+            echo "branch: \"$GITHUB_REF_NAME\""
+          } > dist/dsomm/assets/build-info.yaml
+
+      - name: Publish to gh-pages
+        env:
+          DIR: ${{ steps.target.outputs.dir }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # checkout does not persist credentials: pass the token only to these commands.
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          if git fetch --depth=1 "$remote" gh-pages; then
+            git worktree add site FETCH_HEAD
+            git -C site checkout -B gh-pages
+          else
+            git worktree add --orphan -b gh-pages site
+          fi
+
+          if [ -z "$DIR" ]; then
+            # Replace the root build, keep branch previews (marked by .preview).
+            for entry in site/* site/.[!.]*; do
+              [ -e "$entry" ] || continue
+              name="$(basename "$entry")"
+              [ "$name" = ".git" ] && continue
+              [ -f "$entry/.preview" ] && continue
+              rm -rf "$entry"
+            done
+            cp -a dist/dsomm/. site/
+            cp src/404.html site/404.html
+            touch site/.nojekyll
+          else
+            # A preview must not overwrite a file or folder of the root build.
+            if [ -e "site/$DIR" ] && [ ! -f "site/$DIR/.preview" ]; then
+              echo "::error::'$DIR' clashes with a path of the root site; rename the branch."
+              exit 1
+            fi
+            rm -rf "site/$DIR"
+            mkdir -p "site/$DIR"
+            cp -a dist/dsomm/. "site/$DIR/"
+            echo "$GITHUB_REF_NAME" > "site/$DIR/.preview"
+          fi
+
+          git -C site add -A
+          if git -C site diff --cached --quiet; then
+            echo "Nothing to publish."
+          else
+            git -C site commit -m "Deploy ${GITHUB_REF_NAME}@${GITHUB_SHA::7} to /${DIR}"
+            if [ -n "${ACT:-}" ]; then
+              # Local run with nektos/act: show the result, never push.
+              git -C site show --stat --format='%s' HEAD | tail -5
+              ls -A site "site/$DIR"
+              grep -o '<base href="[^"]*"' "site/$DIR/index.html"
+            else
+              git -C site push "$remote" gh-pages
+            fi
+          fi
+
+      - name: Comment preview URL on open PRs
+        if: steps.target.outputs.dir != '' && !env.ACT
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.target.outputs.url }}
+        run: |
+          set -eu
+          body="$MARKER
+          Preview of \`${GITHUB_SHA::7}\`: $URL
+
+          GitHub Pages may take a minute to serve the new build."
+          for pr in $(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open --json number --jq '.[].number'); do
+            id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate \
+                  --jq "[.[] | select(.body | startswith(\"$MARKER\"))][0].id // empty")"
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "$body"
+            fi
+          done
+
+  comment:
+    # The branch was pushed (and deployed) before the PR existed.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write # comment the preview URL
+    steps:
+      - name: Comment preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -eu
+          dir="$(printf '%s' "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                      --jq "[.[] | select(.body | startswith(\"$MARKER\"))][0].id // empty")"
+          [ -n "$existing" ] && exit 0
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "$MARKER
+          Preview: $SITE_URL/$dir/"
+
+  cleanup:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push to gh-pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          persist-credentials: false
+      - name: Remove branch preview
+        env:
+          BRANCH: ${{ github.event.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          dir="$(printf '%s' "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          if [ -z "$dir" ] || [ ! -f "$dir/.preview" ]; then
+            echo "No preview for '$BRANCH'."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -rq "$dir"
+          git commit -m "Remove preview of $BRANCH"
+          if [ -n "${ACT:-}" ]; then
+            git show --stat --format='%s' HEAD | tail -3
+          else
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          fi

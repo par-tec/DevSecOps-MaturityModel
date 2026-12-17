@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { YamlService } from './yaml-loader.service';
-import { parse } from 'yamljs';
+import { parse } from 'yaml';
 
 describe('YamlLoaderService', () => {
   let service: YamlService;

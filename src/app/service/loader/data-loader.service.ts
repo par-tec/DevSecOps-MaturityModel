@@ -13,6 +13,7 @@ import {
 } from 'src/app/model/activity-store';
 import { DataStore } from 'src/app/model/data-store';
 import { NotificationService } from '../notification.service';
+import { ModelSourceService } from '../model-source/model-source.service';
 
 export class DataValidationError extends Error {
   constructor(message: string) {
@@ -33,6 +34,7 @@ export class LoaderService {
   private yamlService = inject(YamlService);
   private githubService = inject(GithubService);
   private notificationService = inject(NotificationService);
+  private modelSource = inject(ModelSourceService);
 
   private META_FILE: string = 'assets/YAML/meta.yaml';
   private DSOMM_MODEL_URL: string;
@@ -139,9 +141,13 @@ export class LoaderService {
 
     // Resolve paths relative to meta.yaml
     meta.teamProgressFile = this.yamlService.makeFullPath(meta.teamProgressFile, this.META_FILE);
-    meta.activityFiles = meta.activityFiles.map(file =>
-      this.yamlService.makeFullPath(file, this.META_FILE)
-    );
+    // The bundled model is replaced by the configured model URL (see ModelSourceService)
+    this.configureModelSource(meta);
+    const bundledModel: string = this.modelSource.getBundledModelPath();
+    meta.activityFiles = meta.activityFiles.map(file => {
+      const fullPath: string = this.yamlService.makeFullPath(file, this.META_FILE);
+      return fullPath === bundledModel ? this.modelSource.getModelUrl() : fullPath;
+    });
     if (!meta.teamEvidenceFile) {
       throw Error("The meta.yaml has no 'teamEvidenceFile' to be loaded");
     }
@@ -150,6 +156,21 @@ export class LoaderService {
     if (this.debug) console.log(`${perfNow()} s: meta loaded`);
     console.log(`${perfNow()} s: Loaded teams: ${meta.teams.join(', ')}`);
     return meta;
+  }
+
+  /**
+   * Set the deployment default (meta.yaml `modelUrl`, relative to meta.yaml unless absolute),
+   * then handle a `?model=<url>` link, which is saved only after the user confirms.
+   */
+  private configureModelSource(meta: MetaStore): void {
+    let deploymentDefault: string | null = meta.modelUrl;
+    if (deploymentDefault && !/^[a-z][a-z0-9+.-]*:/i.test(deploymentDefault)) {
+      deploymentDefault = this.yamlService.makeFullPath(deploymentDefault, this.META_FILE) || null;
+    }
+    this.modelSource.setDeploymentDefault(deploymentDefault);
+
+    const queryParamError: string | null = this.modelSource.applyQueryParam();
+    if (queryParamError) this.notificationService.notify('Model source', queryParamError);
   }
 
   private async loadTeamProgress(meta: MetaStore): Promise<TeamProgressFile> {
@@ -172,7 +193,7 @@ export class LoaderService {
     for (let filename of meta.activityFiles) {
       if (this.debug) console.log(`${perfNow()}s: Loading activity file: ${filename}`);
 
-      const response: ActivityFile = await this.loadActivityFile(filename);
+      const response: ActivityFile = await this.loadActivityFileWithFallback(filename, meta);
 
       activityStore.addActivityFile(response.data, errors);
       if (response.meta) {
@@ -194,6 +215,38 @@ export class LoaderService {
       }
     }
     return activityStore;
+  }
+
+  /**
+   * Load an activity file. If the configured (remote) model cannot be loaded,
+   * fall back to the bundled model and notify the user.
+   */
+  private async loadActivityFileWithFallback(
+    filename: string,
+    meta: MetaStore
+  ): Promise<ActivityFile> {
+    const isConfiguredModel: boolean = filename === this.modelSource.getModelUrl();
+    const bundledModel: string = this.modelSource.getBundledModelPath();
+    if (!isConfiguredModel || filename === bundledModel) {
+      return this.loadActivityFile(filename);
+    }
+
+    try {
+      return await this.loadActivityFile(filename);
+    } catch (err: any) {
+      const reason: string = err instanceof FileNotFoundError ? 'file not found' : err?.message;
+      console.warn(`${perfNow()}: Model '${filename}' unavailable (${reason}), using bundled copy`);
+      this.notificationService.notify(
+        'Using bundled model',
+        `The DSOMM model could not be loaded from \`${filename}\` (${reason}).\n\n` +
+          'The copy bundled with this application is used instead. ' +
+          'You can change the model source in Settings.'
+      );
+      meta.activityFiles = meta.activityFiles.map(file =>
+        file === filename ? bundledModel : file
+      );
+      return this.loadActivityFile(bundledModel);
+    }
   }
 
   private async loadActivityFile(filename: string): Promise<ActivityFile> {

@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <title>DSOMM</title>
     <base href="/" />
+    <script>
+      // GitHub Pages: 404.html redirects deep links to `<base>?__spa=<path?query#hash>`.
+      // Restore the original URL before Angular reads it.
+      (function () {
+        var spa = new URLSearchParams(window.location.search).get('__spa');
+        if (spa === null) return;
+        var base = document.querySelector('base').getAttribute('href');
+        window.history.replaceState(null, '', base + spa.replace(/^\/+/, ''));
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- <link rel="icon" type="image/png" href="assets/images/logo-image.png" />
   <link rel="icon" type="image/x-icon" href="favicon.ico" /> -->

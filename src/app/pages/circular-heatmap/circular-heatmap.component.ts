@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { LoaderService } from 'src/app/service/loader/data-loader.service';
 import * as d3 from 'd3';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { Location, KeyValuePipe } from '@angular/common';
 import {
   MatChipListboxChange,
@@ -37,6 +37,13 @@ import { DataStore } from 'src/app/model/data-store';
 import { Sector } from 'src/app/model/sector';
 import { perfNow } from 'src/app/util/util';
 import { downloadYamlFile } from 'src/app/util/download';
+import { pickTextFile } from 'src/app/util/upload';
+import {
+  ValidationResult,
+  validateEvidence,
+  validateProgress,
+} from 'src/app/model/data-validators';
+import { YamlService } from 'src/app/service/yaml-loader/yaml-loader.service';
 import { ThemeService } from '../../service/theme.service';
 import { TitleService } from '../../service/title.service';
 import { SettingsService } from 'src/app/service/settings/settings.service';
@@ -75,6 +82,7 @@ import { ActivityDescriptionComponent } from '../../component/activity-descripti
     MatTooltipModule,
     ProgressSliderComponent,
     KeyValuePipe,
+    RouterLink,
   ],
 })
 export class CircularHeatmapComponent {
@@ -88,6 +96,7 @@ export class CircularHeatmapComponent {
   private location = inject(Location);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
+  private yamlService = inject(YamlService);
   modal = inject(ModalMessageComponent);
 
   Routing: string = '/activity-description';
@@ -814,6 +823,51 @@ export class CircularHeatmapComponent {
     downloadYamlFile(yamlStr, ds?.meta?.teamEvidenceFile || 'team-evidence.yaml');
   }
 
+  /**
+   * Read a YAML file picked by the user and validate it.
+   * Shows errors and returns null if the file is invalid.
+   */
+  async pickValidatedYaml<T>(validate: (parsed: any) => ValidationResult<T>): Promise<T | null> {
+    let parsed: any;
+    try {
+      const text: string | null = await pickTextFile();
+      if (text == null) return null;
+      parsed = this.yamlService.parse(text);
+    } catch (err: any) {
+      this.displayMessage(new DialogInfo(String(err?.message || err), 'Import Error'));
+      return null;
+    }
+    const result: ValidationResult<T> = validate(parsed);
+    if (result.value === null) {
+      this.displayMessage(new DialogInfo('- ' + result.errors.join('\n- '), 'Import Error'));
+      return null;
+    }
+    result.warnings.forEach(warning => console.warn(`${perfNow()}: Import: ${warning}`));
+    return result.value;
+  }
+
+  async importTeamProgress() {
+    const progress = await this.pickValidatedYaml(parsed => validateProgress(parsed));
+    const store = this.dataStore()?.progressStore;
+    if (!progress || !store) return;
+
+    console.log(`${perfNow()}: Importing team progress`);
+    store.addProgressData(progress);
+    store.saveToLocalStorage();
+    location.reload(); // Make sure all load routines are initialized
+  }
+
+  async importTeamEvidences() {
+    const evidence = await this.pickValidatedYaml(parsed => validateEvidence(parsed));
+    const store = this.dataStore()?.evidenceStore;
+    if (!evidence || !store) return;
+
+    console.log(`${perfNow()}: Importing team evidence`);
+    store.addEvidenceData(evidence);
+    store.saveToLocalStorage();
+    location.reload(); // Make sure all load routines are initialized
+  }
+
   async deleteLocalTeamsProgress() {
     let buttonClicked: string = await this.displayDeleteLocalFilesDialog('progress');
 
@@ -842,7 +896,9 @@ export class CircularHeatmapComponent {
         '\n\nThis deletes all ' +
         type +
         ' stored in your local browser, but does ' +
-        'not change any progress stored in the yaml file on the server.';
+        'not change the ' +
+        type +
+        ' in the YAML files bundled with the application.';
       let buttons: string[] = ['Cancel', 'Delete'];
       this.modal
         .openDialog({ title, message, buttons, template: '' })

@@ -1,0 +1,9 @@
+.confirm-input {
+  width: 100%;
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+}

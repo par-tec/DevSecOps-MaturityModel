@@ -8,6 +8,7 @@ import { MatrixComponent } from './pages/matrix/matrix.component';
 import { ActivityDescriptionPageComponent } from './pages/activity-description/activity-description-page.component';
 import { UsageComponent } from './pages/usage/usage.component';
 import { TeamsComponent } from './pages/teams/teams.component';
+import { DataEditorComponent } from './pages/data-editor/data-editor.component';
 import { RoadmapComponent } from './pages/roadmap/roadmap.component';
 import { SettingsComponent } from './pages/settings/settings.component';
 import { ReportComponent } from './pages/report/report.component';
@@ -21,6 +22,7 @@ const routes: Routes = [
   { path: 'usage', redirectTo: 'usage/' },
   { path: 'usage/:page', component: UsageComponent },
   { path: 'teams', component: TeamsComponent },
+  { path: 'data', component: DataEditorComponent },
   { path: 'about', component: AboutUsComponent },
   { path: 'userday', component: UserdayComponent },
   { path: 'roadmap', component: RoadmapComponent },

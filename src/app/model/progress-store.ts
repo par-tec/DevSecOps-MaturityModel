@@ -1,5 +1,6 @@
 import { YamlService } from '../service/yaml-loader/yaml-loader.service';
 import { isEmptyObj, perfNow } from '../util/util';
+import { STORAGE_KEYS } from './storage-keys';
 import {
   Uuid,
   TeamName,
@@ -17,7 +18,7 @@ export interface TeamActivityProgress {
   activityUuid: Uuid;
   progress: TeamProgress;
 }
-const LOCALSTORAGE_KEY: string = 'progress';
+const LOCALSTORAGE_KEY: string = STORAGE_KEYS.progress;
 
 export class ProgressStore {
   private yamlService: YamlService = new YamlService();
@@ -43,6 +44,12 @@ export class ProgressStore {
 
   public getProgressData(): Progress {
     return this._progress;
+  }
+
+  /** Replace all progress data (e.g. from the YAML editor). Call saveToLocalStorage() to persist. */
+  public replaceProgressData(progress: Progress): void {
+    this._progress = progress || {};
+    this._tempProgress = {};
   }
 
   public addProgressData(newProgress: Progress): void {

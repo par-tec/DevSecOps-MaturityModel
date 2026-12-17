@@ -20,9 +20,20 @@ Go to https://dsomm.owasp.org.
 In this [video](https://www.youtube.com/watch?v=tX9RHZ_O5NU) Timo Pagel describes different strategic approaches for your secure DevOps strategy. Their use of OWASP DSOMM in combination with [OWASP SAMM](https//owaspsamm.org) is explained.
 
 In case you have evidence or review questions to gather evidence, you can add the attribute "evidence" to an activity which will be attached to an activity to provide it to your CISO or your customer's CISO.
-You can switch on to show open TODO's for evidence by changing IS_SHOW_EVIDENCE_TODO to true 'bib.php' `define(IS_SHOW_EVIDENCE_TODO, true);`
 
-This page uses the Browser's localStorage to store the state of the circular headmap.
+## Client-only application
+
+DSOMM is a single page application that runs entirely in the browser. It needs only a static file server (or the container below), with no server-side code.
+
+* **Model source**: at startup the browser fetches the DSOMM model from the [latest published `model.yaml`](https://raw.githubusercontent.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/main/generated/model.yaml). If that URL is unreachable, the `model.yaml` bundled with the application is used.
+  * Change it per browser in _Settings → Model source_.
+  * Share a link with `?model=<url>` to propose another model; the browser asks for confirmation before using it. Only `https://` URLs or paths on the same site are accepted.
+  * Change the default of a deployment with `modelUrl` in [meta.yaml](src/assets/YAML/meta.yaml). Set `modelUrl: default/model.yaml` to always use the bundled or mounted file.
+* **Local state**: team progress, evidence, teams, progress definitions and settings are stored in the browser's localStorage.
+  * _Settings → Local data_: export a backup file, import it into another browser, or delete all local data (requires typing `DELETE`).
+  * _Circular heatmap_: download or upload `team-progress.yaml` and `team-evidence.yaml`. Uploaded files are merged with the local state.
+  * _Teams_: download or upload the team setup (`teams.yaml`).
+  * _Data_: edit or paste teams, progress and evidence as YAML, in the same format as the files above. _Apply_ replaces the data of the tab; entries in the deployment's YAML files are loaded again at startup.
 
 # Changes
 Changes to the application are displayed at the release page of [DevSecOps-MaturityModel](https://github.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/releases).
@@ -67,16 +78,34 @@ In case you would like to perform a DevSecOps assessment, the following tools ar
 
 For customized DSOMM, take a look at https://github.com/wurstbrot/DevSecOps-MaturityModel-custom.
 
-### Use the latest model data
+### Use a specific model
+
+By default the browser fetches the latest model from GitHub. To serve your own `model.yaml` instead, mount it and set `modelUrl: default/model.yaml` in a mounted `meta.yaml`:
 
 ```bash
 wget https://raw.githubusercontent.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/refs/heads/main/generated/model.yaml
-docker run -p 8080:8080 -v "$PWD/model.yaml:/srv/assets/YAML/default/model.yaml" wurstbrot/dsomm:latest
+cp src/assets/YAML/meta.yaml . && echo 'modelUrl: default/model.yaml' >> meta.yaml
+docker run -p 8080:8080 \
+  -v "$PWD/model.yaml:/srv/assets/YAML/default/model.yaml" \
+  -v "$PWD/meta.yaml:/srv/assets/YAML/meta.yaml" \
+  wurstbrot/dsomm:latest
+```
+
+The image bundles the model of the data repository release in the `DSOMM_DATA_REF` build argument, verified against `DSOMM_DATA_SHA256`. Both are pinned in the [Dockerfile](Dockerfile). To build with another release:
+
+```bash
+ref=<tag>
+sha=$(curl -sL "https://raw.githubusercontent.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/$ref/generated/model.yaml" | sha256sum | cut -d' ' -f1)
+docker build --build-arg DSOMM_DATA_REF=$ref --build-arg DSOMM_DATA_SHA256=$sha -t dsomm .
 ```
 
 If the old model version is still referenced, clear your browser cache!
 
 ### Download and upload the current state
+
+To move the whole state between browsers, use _Settings → Local data → Export backup_ and _Import backup_.
+
+To share the state with every user of a deployment:
 
 1. Go to `/circular-heatmap`.
 2. Download team progress and team evidence via buttons in the bottom-right.
@@ -128,23 +157,10 @@ docker run -d -p 80:8080 wurstbrot/dsomm:latest
 
 ## Generating the `model.yaml` file
 
-The `model.yaml` file is dynamically created during the build process. If you don’t see this file after setup, follow these steps to generate it:
+The `model.yaml` file is generated and published by the [DevSecOps-MaturityModel-data repository](https://github.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data) in its `generated/` folder. This application does not generate it:
 
-1. **Clone the Required Repository:**
-   The `model.yaml` file is built via the [DevSecOps-MaturityModel-data repository](https://github.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data). Make sure you have cloned and set it up correctly.
-
-2. **Run the Build Command:**
-   Navigate to the project directory and run the following command:
-   - Using `npm`:
-      ```bash
-      npm run build
-      ```
-   - Using `yarn`:
-      ```bash
-      yarn build
-      ```
-
-*If the file is missing, ensure all dependencies are installed and that you have the correct access to the `DevSecOps-MaturityModel-data` repository.*
+* at runtime, the browser fetches the configured model URL (see [Client-only application](#client-only-application));
+* [src/assets/YAML/default/model.yaml](src/assets/YAML/default/model.yaml) is the bundled fallback; the container build replaces it with the file of the pinned `DSOMM_DATA_REF` release.
 
 ## Activity Definitions
 The definition of the activities are in the [data-repository](https://github.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data). 

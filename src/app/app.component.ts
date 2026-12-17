@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ThemeService } from './service/theme.service';
+import { STORAGE_KEYS } from './model/storage-keys';
 import { TitleService } from './service/title.service';
 import { SidenavButtonsComponent } from './component/sidenav-buttons/sidenav-buttons.component';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -45,7 +46,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    let menuState: string | null = localStorage.getItem('state.menuIsOpen');
+    let menuState: string | null = localStorage.getItem(STORAGE_KEYS.menuIsOpen);
     if (menuState === 'false') {
       setTimeout(() => {
         this.menuIsOpen = false;
@@ -59,6 +60,6 @@ export class AppComponent implements OnInit {
   toggleMenu(): void {
     this.menuIsOpen = !this.menuIsOpen;
     this.sidenavWidth = this.menuIsOpen ? '250px' : '0px';
-    localStorage.setItem('state.menuIsOpen', this.menuIsOpen.toString());
+    localStorage.setItem(STORAGE_KEYS.menuIsOpen, this.menuIsOpen.toString());
   }
 }

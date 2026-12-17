@@ -1,3 +1,5 @@
+import { STORAGE_KEYS } from './storage-keys';
+
 export type ColumnGrouping = 'byProgress' | 'byTeam';
 
 export interface ActivityAttributes {
@@ -33,7 +35,7 @@ export interface ReportConfig {
   activityAttributes: ActivityAttributes;
 }
 
-const STORAGE_KEY = 'ReportConfig';
+const STORAGE_KEY = STORAGE_KEYS.reportConfig;
 const DEFAULT_DESCRIPTION_WORD_CAP = 25;
 export const MAX_DESCRIPTION_WORD_CAP = 600;
 
