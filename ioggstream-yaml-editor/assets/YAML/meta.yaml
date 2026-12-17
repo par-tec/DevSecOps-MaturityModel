@@ -1,0 +1,65 @@
+---
+browserSettings:
+  changeTeamNames: true
+  changeProgressionDefinition: true
+
+
+teamProgressFile: 'team-progress.yaml' 
+teamEvidenceFile: 'team-evidence.yaml'
+progressDefinition:
+  Not implemented:
+    score: 0%
+    definition: Activity not started and not planned
+  Started:
+    score: 20%
+    definition: Activity has been started, or completed for a few applications
+  Partly implemented:
+    score: 50%
+    definition: Activity has been implemented for at least half of the applications
+  Fully implemented:
+    score: 100%
+    definition: Fully implemented for (almost) all applications
+
+
+teams: 
+  $ref: 'default/teams.yaml#/teams'
+teamGroups:
+  $ref: 'default/teams.yaml#/teamGroups'
+
+activityFiles:
+    - default/model.yaml
+    # - custom/custom-activities.yaml  # For customizing your own activities
+
+# Where the browser fetches `default/model.yaml` from at startup.
+# When unset, the latest model published on GitHub is used:
+#   https://raw.githubusercontent.com/devsecopsmaturitymodel/DevSecOps-MaturityModel-data/main/generated/model.yaml
+# If the URL is unreachable, the bundled `default/model.yaml` is used.
+# Set it to `default/model.yaml` to always use the bundled (or mounted) file.
+# Users can override it per browser in Settings.
+# modelUrl: default/model.yaml
+
+
+#
+# Various strings and messages
+#
+lang: en
+strings:
+  en:
+    allTeamsGroupName: 'All teams'
+    maturityLevels:
+      [
+        'Level 1: Basic understanding of security practices',
+        'Level 2: Adoption of basic security practices',
+        'Level 3: High adoption of security practices',
+        'Level 4: Very high adoption of security practices',
+        'Level 5: Advanced deployment of security practices at scale',
+      ]
+    labels: ['Very Low', 'Low', 'Medium', 'High', 'Very High']
+    knowledgeLabels:
+      [
+        'Very Low (one discipline)',
+        'Low (one discipline)',
+        'Medium (two disciplines)',
+        'High (two disciplines)',
+        'Very High (three or more disciplines)',
+      ]
